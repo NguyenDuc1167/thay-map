@@ -4,67 +4,86 @@ public class CameraFollow : MonoBehaviour
 {
     [SerializeField] private Transform target;
     [SerializeField] private float smoothTime = 0.2f;
-    [SerializeField] private GameObject mapObject; // đổi từ BoxCollider2D sang GameObject
+    [SerializeField] private GameObject mapObject;
     [SerializeField] private Camera cam;
 
     private BoxCollider2D _mapBoundsCollider;
     private Vector3 _velocity = Vector3.zero;
-    private Vector2 _minBounds;
-    private Vector2 _maxBounds;
+
+    private float _minX;
+    private float _maxX;
+    private float _fixedY;
 
     private void Start()
     {
-        if (cam == null) cam = Camera.main;
-
-        if (mapObject == null)
-        {
-            Debug.LogError("CameraFollow: chưa gán Map Object trong Inspector!", this);
-            enabled = false;
-            return;
-        }
-
-        // Lấy BoxCollider2D lúc runtime, sau khi PlaceholderMapGenerator đã tạo xong
-        _mapBoundsCollider = mapObject.GetComponent<BoxCollider2D>();
-        if (_mapBoundsCollider == null)
-        {
-            Debug.LogError("CameraFollow: GameObject được gán chưa có BoxCollider2D nào cả!", this);
-            enabled = false;
-            return;
-        }
+        if (cam == null)
+            cam = Camera.main;
 
         if (target == null)
         {
-            Debug.LogError("CameraFollow: chưa gán Target (Player) trong Inspector!", this);
+            Debug.LogError("CameraFollow: Chưa gán Target (Player)!");
             enabled = false;
             return;
         }
+
+        if (mapObject == null)
+        {
+            Debug.LogError("CameraFollow: Chưa gán Map Object!");
+            enabled = false;
+            return;
+        }
+
+        _mapBoundsCollider = mapObject.GetComponent<BoxCollider2D>();
+
+        if (_mapBoundsCollider == null)
+        {
+            Debug.LogError("CameraFollow: Map Object chưa có BoxCollider2D!");
+            enabled = false;
+            return;
+        }
+
+        _fixedY = transform.position.y;
 
         CalculateBounds();
     }
 
     private void CalculateBounds()
     {
-        Bounds b = _mapBoundsCollider.bounds;
+        Bounds bounds = _mapBoundsCollider.bounds;
 
         float camHalfHeight = cam.orthographicSize;
         float camHalfWidth = camHalfHeight * cam.aspect;
 
-        _minBounds = new Vector2(b.min.x + camHalfWidth, b.min.y + camHalfHeight);
-        _maxBounds = new Vector2(b.max.x - camHalfWidth, b.max.y - camHalfHeight);
+        _minX = bounds.min.x + camHalfWidth;
+        _maxX = bounds.max.x - camHalfWidth;
     }
 
     private void LateUpdate()
     {
-        if (target == null || _mapBoundsCollider == null) return;
+        if (target == null)
+            return;
 
-        Vector3 desired = target.position;
-        desired.z = transform.position.z;
+        Vector3 desiredPosition = new Vector3(
+            target.position.x,
+            _fixedY,
+            transform.position.z
+        );
 
-        Vector3 smoothed = Vector3.SmoothDamp(transform.position, desired, ref _velocity, smoothTime);
+        Vector3 smoothedPosition = Vector3.SmoothDamp(
+            transform.position,
+            desiredPosition,
+            ref _velocity,
+            smoothTime
+        );
 
-        smoothed.x = Mathf.Clamp(smoothed.x, _minBounds.x, _maxBounds.x);
-        smoothed.y = Mathf.Clamp(smoothed.y, _minBounds.y, _maxBounds.y);
+        smoothedPosition.x = Mathf.Clamp(
+            smoothedPosition.x,
+            _minX,
+            _maxX
+        );
 
-        transform.position = smoothed;
+        smoothedPosition.y = _fixedY;
+
+        transform.position = smoothedPosition;
     }
 }
